@@ -86,6 +86,18 @@
 
       <p>Ross and Bagnell (<a href="https://proceedings.mlr.press/v9/ross10a.html">2010</a>) made this precise: with a per-step error rate ε on the expert's states, behavior cloning can make on the order of εT² mistakes over T steps instead of εT, because one early error can leave the policy off-distribution for the rest of the run. From perception this looks like covariate shift, the thing a drift dashboard watches. The difference is the feedback loop: in perception the world drifts on its own, here the model causes its own drift through its actions. Monitoring isn't enough; you need data from the states the policy actually reaches.</p>
 
+      <p>On the car it looks like this:</p>
+
+      <figure>
+        <video data-lazy muted loop playsinline preload="none" width="1280" height="720" poster="media/fail1-poster.jpg" aria-label="The car drives off the track and keeps going">
+          <source src="media/fail1.webm" type="video/webm">
+          <source src="media/fail1.mp4" type="video/mp4">
+        </video>
+        <figcaption>Off the track, and it keeps going</figcaption>
+      </figure>
+
+      <p>Once the newspaper is out of the camera's view, the car has no way to tell it is off the track. It only sees the last 0.1 s and has no sense of where it is. None of my recorded frames look like this.</p>
+
       <p>DAgger (<a href="https://arxiv.org/abs/1011.0686">Ross et al., 2011</a>) fixes this by collecting data in the states the model gets itself into. For the robot car I built this loop:</p>
 
       <ol>
@@ -116,21 +128,17 @@
 
       <h2>Offline evaluation</h2>
 
-      <p>Because rollouts are so expensive, I can't try every model on the car. After training, I compare the models offline and only roll out the most promising one. That only works if the offline numbers say something about how a model will drive.</p>
+      <p>Because rollouts are so expensive, I can't try every model on the car. After training, I compare the models offline and only roll out the most promising one. But offline, a model predicts on my recorded frames: the next frame is always mine, not the one its mistake would have produced, so errors can't compound. Offline evaluation can only show that a model is bad, not that it drives well.</p>
 
-      <h3>Offline, an error cannot compound</h3>
+      <p>To get a better proxy for how a model would drive, I changed how I evaluate:</p>
 
-      <p>Offline, a model predicts on my recorded frames and is scored against my command. The next frame is always my frame, not the one the model's mistake would have produced. On the car, a small steering error puts it in a slightly worse spot, which makes the next error bigger, until it leaves the track:</p>
+      <ul>
+        <li><strong>Its own predictions fed back</strong> as the previous command, as on the car, instead of my recorded one.</li>
+        <li><strong>The frames where my command changes</strong>, not only the average error over all frames.</li>
+        <li><strong>A held-out correction session</strong>, so it is tested on states a model actually got itself into, not only on my clean driving.</li>
+      </ul>
 
-      <figure>
-        <video data-lazy muted loop playsinline preload="none" width="1280" height="720" poster="media/fail1-poster.jpg" aria-label="The car drives off the track and keeps going">
-          <source src="media/fail1.webm" type="video/webm">
-          <source src="media/fail1.mp4" type="video/mp4">
-        </video>
-        <figcaption>Off the track, and it keeps going</figcaption>
-      </figure>
-
-      <p>Once the newspaper is out of the camera's view, the car has no way to tell it is off the track. It only sees the last 0.1 s and has no sense of where it is. None of my recorded frames look like this, so no offline metric could have shown it.</p>
+      <p>What I didn't use to pick a model: the plain steering error on my own driving. The next section shows why.</p>
 
       <h3>The plain error rewards copying</h3>
 
