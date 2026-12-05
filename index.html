@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teaching a small car to drive: what DAgger taught me about imitation learning · Yves Görgen</title>
+  <meta name="description" content="A 1M-parameter network on a Raspberry Pi 5 drives a layout it never saw, with 0 takeovers. What building it taught me about imitation learning: DAgger, offline versus on-track evaluation, averaging losses and data shortcuts.">
+  <link rel="canonical" href="https://yvesmg1.github.io/keyecar-pi/">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Yves Görgen">
+  <meta property="og:title" content="Teaching a small car to drive: what DAgger taught me about imitation learning">
+  <meta property="og:description" content="A 1M-parameter network on a Raspberry Pi 5 drives a layout it never saw, with 0 takeovers. Four things it taught me about imitation learning.">
+  <meta property="og:url" content="https://yvesmg1.github.io/keyecar-pi/">
+  <meta property="og:image" content="https://yvesmg1.github.io/keyecar-pi/media/hook-poster.jpg">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="720">
+  <meta property="og:image:alt" content="The robot car driving itself on an unseen newspaper track, with the onboard camera view">
+  <meta property="article:published_time" content="2026-11-30">
+  <meta property="article:author" content="Yves Görgen">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@ym_goergen">
+  <meta name="twitter:creator" content="@ym_goergen">
+</head>
+<body>
+  <header class="site-header">
+    <a href="https://github.com/YvesMG1/keyecar-pi">← keyecar-pi on GitHub</a>
+  </header>
+
+  <main>
+    <article>
+      <h1>Teaching a small car to drive: what DAgger taught me about imitation learning</h1>
+      <p class="meta"><time datetime="2026-11-30">30 November 2026</time> · 5 min read</p>
+
+      <aside class="tldr" aria-label="Summary">
+        <p><strong>TL;DR</strong></p>
+        <ul>
+          <li>A Raspberry Pi 5 RC car drives itself from one camera with a network of about 1M parameters, trained on my driving and my corrections (DAgger).</li>
+          <li>On a track layout it never saw, it drove 2:09 with 0 takeovers.</li>
+          <li>It still fails in two telling ways, and taught me four things about imitation learning.</li>
+        </ul>
+      </aside>
+
+      <figure>
+        <video autoplay muted loop playsinline width="1280" height="720" poster="media/hook-poster.jpg" aria-label="The car driving autonomously on an unseen newspaper track, with the onboard camera view">
+          <source src="media/hook.webm" type="video/webm">
+          <source src="media/hook.mp4" type="video/mp4">
+        </video>
+      </figure>
+
+      <p>In this clip the car drives a track layout it has never seen. The <a href="https://www.youtube.com/watch?v=Jv9juVpWOz4">full run</a> lasts 2 minutes and 9 seconds: it follows 4 left and 7 right route commands, and I don't have to take over once. It runs a network with about 1 million parameters on a Raspberry Pi 5, at about 9 ms per camera frame, all on the CPU.</p>
+
+      <p>I build production computer-vision systems for a living. Robots are different: the model's output changes what it sees next. I built this car to feel that loop myself, and it taught me more about imitation learning than any paper I had read.</p>
+
+      <h2>The setup</h2>
+
+      <figure>
+        <img src="media/car.jpg" width="1200" height="900" alt="The car" loading="lazy">
+        <figcaption>Keyestudio 4WD chassis, Raspberry Pi 5 and one forward camera</figcaption>
+      </figure>
+
+      <ul>
+        <li>A Keyestudio 4WD chassis with a Raspberry Pi 5 and one forward-facing camera</li>
+        <li>A PlayStation controller: I drive with it, and I give a route command (forward, left or right)</li>
+        <li>A MobileNetV3-Small network that maps the last three camera frames plus the route command to throttle and steering, 20 times per second</li>
+        <li>ONNX Runtime on the Pi's CPU. Manual input always overrides the network; the stop button and an ultrasonic sensor act as emergency stops</li>
+      </ul>
+
+      <h2>The loop</h2>
+
+      <p>The model turned out to be the easy part. Data was the key, and it runs as a loop:</p>
+
+      <ol>
+        <li><strong>Drive.</strong> To start, I drive the car myself on different track layouts and in different light, and save every frame with the route command and the human, model and executed commands.</li>
+        <li><strong>Clean.</strong> Every session becomes a review video, and Claude and I go through it: cut bad frames, fix wrong route labels, accept or reject the session. Nothing enters training without this.</li>
+        <li><strong>Train</strong> the network on a separate machine and export it to ONNX.</li>
+        <li><strong>Roll out.</strong> The car drives itself while I hold the controller. This is the expensive part: tidy the room, lay out the track, set up the car, every time.</li>
+        <li><strong>Take over.</strong> When it drifts, I take over, and those corrections go back to step 2.</li>
+      </ol>
+
+      <p>Steps 4 and 5 are DAgger. A model trained only on my driving never sees the situations it gets itself into: slightly too wide in a bend, slightly too late into a turn. My corrections are exactly those situations, labelled with what I would do. I also keep the frames just before each takeover, when the model was already drifting.</p>
+
+      <figure>
+        <video data-lazy muted loop playsinline preload="none" width="480" height="360" poster="media/onboard-poster.jpg" aria-label="What the car sees, with the route command and the executed steering and throttle">
+          <source src="media/onboard.webm" type="video/webm">
+          <source src="media/onboard.mp4" type="video/mp4">
+        </video>
+        <figcaption>What the car sees, with the route command and the executed steering and throttle</figcaption>
+      </figure>
+
+      <h2>Results</h2>
+
+      <p>I trained four variants. All see the last three frames; they differ in whether they get their own previous command as input, how much of the backbone is trained, and whether steering is predicted as one number or as bins. Offline, on validation drives, with each model's own output fed back in:</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th class="num">Standard</th><th class="num">No previous command</th><th class="num">Backbone fully trained</th><th class="num">Steering as bins</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Steering error (MAE, range -1 to 1)</td><td class="num">0.112</td><td class="num">0.117</td><td class="num">0.115</td><td class="num"><strong>0.100</strong></td></tr>
+            <tr><td>Whole turns followed</td><td class="num">77%</td><td class="num">84%</td><td class="num">81%</td><td class="num"><strong>89%</strong></td></tr>
+            <tr><td>Corrections from a held-out session, gap closed</td><td class="num">0.44</td><td class="num">0.47</td><td class="num">0.42</td><td class="num">0.46</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="embed">
+        <iframe src="https://www.youtube-nocookie.com/embed/Jv9juVpWOz4" title="DIY Self-Driving RC Car – End-to-End Imitation Learning (YouTube)" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+      </div>
+
+      <p>On the car, only the standard model has a recorded run so far: the 2:09 run above, on an unseen layout, with 0 takeovers.</p>
+
+      <p><a href="https://www.youtube.com/watch?v=Jv9juVpWOz4">Full run on YouTube</a></p>
+
+      <h2>Two ways it fails</h2>
+
+      <figure>
+        <video data-lazy muted loop playsinline preload="none" width="1280" height="720" poster="media/fail1-poster.jpg" aria-label="The car drives off the track and keeps going">
+          <source src="media/fail1.webm" type="video/webm">
+          <source src="media/fail1.mp4" type="video/mp4">
+        </video>
+        <figcaption>Failure 1: off the track, and it keeps going</figcaption>
+      </figure>
+
+      <p><strong>It doesn't know it has left the track.</strong> Once the newspaper is out of the camera's view, the car has no way to tell it is off the track. It only sees the last 0.1 s and has no sense of where it is.</p>
+
+      <figure>
+        <video data-lazy muted loop playsinline preload="none" width="1280" height="720" poster="media/fail2-poster.jpg" aria-label="The car steers away from the newspaper track">
+          <source src="media/fail2.webm" type="video/webm">
+          <source src="media/fail2.mp4" type="video/mp4">
+        </video>
+        <figcaption>Failure 2: it steers away from the paper instead of following it</figcaption>
+      </figure>
+
+      <p><strong>It learned to avoid newspaper.</strong> Instead of following the track, it steers away from the paper. Avoiding paper fits most of the training data, so that's the simpler rule it picked up.</p>
+
+      <h2>Four things I learned</h2>
+
+      <p><strong>1. Offline numbers flatter.</strong> On recorded frames an error can't grow: the next frame is always my frame, not the one the model's mistake would have produced. On the car, a small steering error puts it in a slightly worse spot, which makes the next error bigger. That's why the bins model's 89% is a promising number, not a result. The real test is takeovers per minute on the track, and that's next.</p>
+
+      <p><strong>2. The loss averages.</strong> For small errors, Smooth L1 behaves like squared error, so the model learns the average of what I would do. When turning now and turning a bit later are both fine, the average of the two is neither. Predicting steering as bins avoids this, and it has the lowest offline error. It's the same problem diffusion and flow-matching policies solve for robot arms.</p>
+
+      <p><strong>3. Feeding back the previous command invites copying.</strong> If the model sees its last command, the easiest strategy is to repeat it. This is known as causal confusion (<a href="https://arxiv.org/abs/1905.11979">de Haan et al., 2019</a>) or the copycat problem (<a href="https://arxiv.org/abs/2010.14876">Wen et al., 2020</a>). Three of the four models do without that input.</p>
+
+      <p><strong>4. Small data finds shortcuts.</strong> One driver, one room, newspaper tracks: about 12,000 demonstration frames plus 3,000 from corrections. Validation error stops improving after about 10 epochs while training error keeps falling. The second failure above is a shortcut like this, and there may be more: the camera sees a lot of fixed furniture, and a quarter of each input is letterbox padding, so the model may partly steer by the room instead of the track. Cropping to the floor and recording elsewhere would tell.</p>
+
+      <h2>What I'd change next</h2>
+
+      <ul>
+        <li>Compare all four models on the track, counting takeovers per minute</li>
+        <li>Keep spatial information instead of averaging the image features over the whole frame</li>
+        <li>Look further back than 3 frames (0.1 s), with a small GRU or transformer over time</li>
+        <li>Predict a short chunk of future commands instead of one step (action chunking)</li>
+      </ul>
+
+      <p>Next I'm moving the same loop to a robot arm (SO-101 with LeRobot): demonstrations, corrections, and evaluation on real hardware.</p>
+
+      <p>Code, all numbers and how they're measured: <a href="https://github.com/YvesMG1/keyecar-pi">github.com/YvesMG1/keyecar-pi</a>. If you work on robot learning in Zürich, I'd be glad to talk: reach me on <a href="https://www.linkedin.com/in/yvesgoergen/">LinkedIn</a> or <a href="https://x.com/ym_goergen">X</a>.</p>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    Yves Görgen · <a href="https://github.com/YvesMG1">GitHub</a> · <a href="https://x.com/ym_goergen">X</a> · <a href="https://www.youtube.com/@YvesG%C3%B6rgen">YouTube</a> · <a href="https://www.linkedin.com/in/yvesgoergen/">LinkedIn</a>
+  </footer>
+
+  <script>
+    // Respect reduced-motion: stop the looping clips and show controls instead.
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) {
+      document.querySelectorAll('video[autoplay], video[data-lazy]').forEach(function (v) {
+        v.removeAttribute('autoplay'); v.pause(); v.controls = true;
+      });
+    } else if ('IntersectionObserver' in window) {
+      // Clips below the fold load and play only while on screen.
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting) { e.target.play().catch(function () {}); } else { e.target.pause(); }
+        });
+      }, { rootMargin: '200px' });
+      document.querySelectorAll('video[data-lazy]').forEach(function (v) { io.observe(v); });
+    } else {
+      document.querySelectorAll('video[data-lazy]').forEach(function (v) { v.autoplay = true; v.play(); });
+    }
+  </script>
+</body>
+</html>
