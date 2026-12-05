@@ -128,17 +128,7 @@
 
       <h2>Offline evaluation</h2>
 
-      <p>Because rollouts are so expensive, I can't try every model on the car. After training, I compare the models offline and only roll out the most promising one. But offline, a model predicts on my recorded frames: the next frame is always mine, not the one its mistake would have produced, so errors can't compound. Offline evaluation can only show that a model is bad, not that it drives well.</p>
-
-      <p>To get a better proxy for how a model would drive, I changed how I evaluate:</p>
-
-      <ul>
-        <li><strong>Its own predictions fed back</strong> as the previous command, as on the car, instead of my recorded one.</li>
-        <li><strong>The frames where my command changes</strong>, not only the average error over all frames.</li>
-        <li><strong>A held-out correction session</strong>, so it is tested on states a model actually got itself into, not only on my clean driving.</li>
-      </ul>
-
-      <p>What I didn't use to pick a model: the plain steering error on my own driving. The next section shows why.</p>
+      <p>Because rollouts are so expensive, I can't try every model on the car. After training, I compare the models offline and only roll out the most promising one. But offline, a model predicts on my recorded frames: the next frame is always mine, not the one its mistake would have produced, so errors can't compound. That makes offline evaluation one-sided. It can show that a model is bad, never that it drives well, much like Dijkstra's line about software: "Program testing can be used to show the presence of bugs, but never to show their absence" (<a href="https://www.cs.utexas.edu/~EWD/transcriptions/EWD02xx/EWD249.html">1970</a>). So the goal is an offline proxy that at least catches bad drivers. The plain steering error on my own driving doesn't.</p>
 
       <h3>The plain error rewards copying</h3>
 
@@ -146,9 +136,9 @@
 
       <p>A model that gets its previous command as input can learn to do exactly that and ignore the image. This is called causal confusion (<a href="https://arxiv.org/abs/1905.11979">de Haan et al., 2019</a>) or the copycat problem (<a href="https://arxiv.org/abs/2010.14876">Wen et al., 2020</a>). Fed my recorded previous command, the standard model looks excellent: it follows 99% of turns. Fed its own last output, as on the car, its error doubles to 0.112 and it follows only 77%.</p>
 
-      <p>So I always evaluate with the model's own predictions fed back. I also check the 3.6% of frames where my command changes, because only there does the image matter. On those, the models are only a little better than copying.</p>
+      <h3>A better proxy</h3>
 
-      <p>My validation drives are my own driving, where the car never leaves the track. So I also evaluate on one correction session with 133 takeovers that I kept out of training. Those are exactly the states the model gets itself into on the car. On the first frame of each takeover, the model moves toward my correction in 75% of cases and closes on average 44% of the gap between the steering of the model that was driving and mine. So the corrections carry over to new mistakes, but only about halfway.</p>
+      <p>So I changed three things. First, I always feed the model its own predictions as the previous command, as on the car. Second, I look at the 3.6% of frames where my command changes, because only there does the image matter; on those, the models are only a little better than copying. Third, I test on states the model actually gets itself into: my validation drives never leave the track, so I kept one correction session with 133 takeovers out of training. On the first frame of each takeover, the model moves toward my correction in 75% of cases and closes on average 44% of the gap between the steering of the model that was driving and mine. The corrections carry over to new mistakes, but only about halfway.</p>
 
       <h2>What carries over from perception, and what doesn't</h2>
 
