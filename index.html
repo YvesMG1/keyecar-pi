@@ -36,16 +36,10 @@
 
       <aside class="tldr" aria-label="Summary">
         <p><strong>TL;DR</strong></p>
-        <ul>
-          <li>I built a Raspberry Pi 5 car that learns to drive from my driving and my corrections (DAgger). On a track layout it never saw, it drove 2:09 with 0 takeovers.</li>
-          <li>Data collection: my own driving is not enough. The corrections are the valuable data, and they are expensive to collect.</li>
-          <li>Offline evaluation: errors cannot compound and copying scores well, so offline numbers can show that a model is bad, not that it drives well.</li>
-        </ul>
+        <p>In industrial perception (where I work) you can usually trust your offline evaluation. If you collect your data well, the distribution you evaluate on is close to the one in production, p<sub>offline</sub> ≈ p<sub>prod</sub>, apart from some drift you have to watch for. On a robot that breaks: the model's predictions change what the next image looks like.</p>
       </aside>
 
-      <p>In industrial perception you can usually trust your offline evaluation. If you collect your data well, the distribution you evaluate on is close to the one in production, p<sub>offline</sub> ≈ p<sub>prod</sub>, apart from some drift you have to watch for. On a robot that breaks: the model's predictions change what the next image looks like.</p>
-
-      <p>I work in perception, and I wanted to feel that loop myself. So I built a small car that learns to drive from my driving, and used it to find out what changes for the two things I thought I knew: collecting data and evaluating offline.</p>
+      <p>I wanted to feel that loop myself. So I built a small car that learns to drive from my driving, and used it to find out what changes for the two things I thought I knew: collecting data and evaluating offline.</p>
 
       <figure>
         <video autoplay muted loop playsinline width="1280" height="720" poster="media/hook-poster.jpg" aria-label="The car driving autonomously on an unseen newspaper track, with the onboard camera view">

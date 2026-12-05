@@ -121,3 +121,4 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .d-start { fill: var(--text); }
 .d-x { stroke: var(--accent); stroke-width: 2.5; }
 .d-axis { stroke: var(--border); stroke-width: 1; }
+.tldr p:last-child { margin-bottom: 0; }
