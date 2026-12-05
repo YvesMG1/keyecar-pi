@@ -58,7 +58,7 @@
       <ul>
         <li>A Keyestudio 4WD chassis with a Raspberry Pi 5 and one forward-facing camera</li>
         <li>A PlayStation controller: I drive with it, and I give a route command (forward, left or right). The command only says which way to go at a junction; on a normal bend it stays "forward" and the network steers by itself.</li>
-        <li>A MobileNetV3-Small network (about 1M parameters) that maps the last three camera frames plus the route command to throttle and steering, 20 times per second</li>
+        <li>A MobileNetV3-Small network (about 1M parameters) that maps the last three camera frames plus the route command, and in the standard model its own previous command, to throttle and steering, 20 times per second</li>
         <li>ONNX Runtime on the Pi's CPU, about 9 ms per frame. Manual input always overrides the network</li>
       </ul>
 
@@ -66,7 +66,7 @@
 
       <h3>My own driving is not enough</h3>
 
-      <p>In perception, the label of an image doesn't depend on the model. In behavior cloning it does, indirectly: the model is trained on the states I visit, but on the car it visits its own. A small error puts it slightly too wide in a bend, a state I never showed it, and there the next error is bigger. My first models trained only on my driving drifted exactly like this and understeered in bends.</p>
+      <p>In perception, which images the model sees doesn't depend on the model. In behavior cloning it does: the model is trained on the states I visit, but on the car it visits its own. A small error puts it slightly too wide in a bend, a state I never showed it, and there the next error is bigger. My first models trained only on my driving drifted exactly like this and understeered in bends.</p>
 
       <figure>
         <div class="diagram"><svg viewBox="0 0 560 200" role="img" aria-label="The track as a band of states covered by my driving, and the car's own path drifting out of the band">
@@ -125,7 +125,7 @@
       <ul>
         <li><strong>Its own predictions fed back</strong> as the previous command, as on the car. Fed my recorded command, the standard model follows 99% of turns. Fed its own, its error doubles to 0.112 and it follows only 77%.</li>
         <li><strong>The moments where my steering changes:</strong> the 3.6% of frames where my command differs clearly from the frame before, for example when I turn into a bend. On every other frame, repeating the last command is already almost right, so those frames can't show whether the model actually uses the image.</li>
-        <li><strong>A held-out correction session</strong> with 133 takeovers, because on my own driving the car never leaves the track. These are the states a model gets itself into on the car. At the first frame of each takeover I compare three steering values: what the model that was driving did, what I did, and what the evaluated model predicts. The evaluated model moves toward my correction in 75% of cases, and on average it closes 44% of the gap. In other words, what it learned from earlier corrections gets it about halfway to what I would do in situations it has never seen.</li>
+        <li><strong>A held-out correction session</strong> with 133 takeovers, because on my own driving the car never leaves the track. These are the states a model gets itself into on the car. At the first frame of each takeover I compare three steering values: what the model that was driving did, what I did, and what the standard model predicts. It moves toward my correction in 75% of cases, and on average it closes 44% of the gap. In other words, what it learned from earlier corrections gets it about halfway to what I would do in situations it has never seen.</li>
       </ul>
 
       <h2>What carries over from perception, and what doesn't</h2>
