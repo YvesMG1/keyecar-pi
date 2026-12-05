@@ -80,14 +80,14 @@
         <div class="diagram"><svg viewBox="0 0 560 200" role="img" aria-label="The track as a band of states covered by my driving, and the car's own path drifting out of the band">
           <path class="d-band" d="M40 150 C 160 145, 260 90, 520 55"/>
           <path class="d-demo" d="M40 150 C 160 145, 260 90, 520 55"/>
-          <path class="d-pol" d="M40 150 C 150 146, 230 112, 330 110 S 470 145, 520 172"/>
+          <path class="d-pol" d="M40 150 C 150 146, 230 112, 330 110 S 470 150, 520 178"/>
           <circle class="d-start" cx="40" cy="150" r="5"/>
-          <circle class="d-dot" cx="200" cy="128" r="3.5"/><circle class="d-dot" cx="330" cy="110" r="3.5"/><circle class="d-dot" cx="440" cy="138" r="3.5"/>
-          <line class="d-x" x1="512" y1="164" x2="528" y2="180"/><line class="d-x" x1="528" y1="164" x2="512" y2="180"/>
+          <circle class="d-dot" cx="200" cy="128" r="3.5"/><circle class="d-dot" cx="330" cy="110" r="3.5"/><circle class="d-dot" cx="460" cy="141" r="3.5"/>
+          <line class="d-x" x1="512" y1="170" x2="528" y2="186"/><line class="d-x" x1="528" y1="170" x2="512" y2="186"/>
           <text x="40" y="178">start</text>
-          <text x="150" y="98">states my driving covers</text>
-          <text x="290" y="142">small error → a state I never drove</text>
-          <text x="400" y="196">bigger error → off the track</text>
+          <text x="60" y="122">states my driving covers</text>
+          <text x="190" y="168">small error → a state I never drove</text>
+          <text x="300" y="198">bigger error → off the track</text>
         </svg></div>
         <figcaption>Green band: where the training data is. Orange: the car's own path. Each step off the band makes the next prediction worse.</figcaption>
       </figure>
