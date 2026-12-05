@@ -23,6 +23,8 @@ mistake I took over, and those corrections became training data for the next rou
   <sub>Full run on YouTube: the standard model drives a layout it never saw in training, in real time, with 0 takeovers.</sub>
 </p>
 
+> **Blog post:** [From perception to imitation learning: lessons from a small robot car](https://yvesmg1.github.io/keyecar-pi/), on what this project taught me about data collection and offline evaluation.
+
 ## How I built it
 
 1. **Collect data.** I drive the car with a PlayStation controller. Every frame is saved together with
