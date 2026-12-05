@@ -114,8 +114,6 @@
 
       <p>Over the 0.5 s before a takeover, α grows from 0.25 to 1, and over the 0.25 s after I let go it shrinks back to 0. The training set is 11,816 frames of my own driving, 847 takeover frames and 2,303 frames around takeovers. Corrections are rare, so each batch has a fixed mix: 36 normal frames, 20 takeover frames and 8 from around takeovers. Without that, the 3,000 correction frames would drown in the 12,000 demonstration frames.</p>
 
-      <p>Do the corrections carry over to mistakes the model hasn't made yet? I kept one correction session with 133 takeovers out of training. On the first frame of each takeover, the model moves toward my correction in 75% of cases and closes on average 44% of the gap between the steering of the model that was driving and mine. So the corrections teach something general, but only about halfway.</p>
-
       <h2>Offline evaluation</h2>
 
       <p>Because rollouts are so expensive, I can't try every model on the car. After training, I compare the models offline and only roll out the most promising one. That only works if the offline numbers say something about how a model will drive.</p>
@@ -141,6 +139,8 @@
       <p>A model that gets its previous command as input can learn to do exactly that and ignore the image. This is called causal confusion (<a href="https://arxiv.org/abs/1905.11979">de Haan et al., 2019</a>) or the copycat problem (<a href="https://arxiv.org/abs/2010.14876">Wen et al., 2020</a>). Fed my recorded previous command, the standard model looks excellent: it follows 99% of turns. Fed its own last output, as on the car, its error doubles to 0.112 and it follows only 77%.</p>
 
       <p>So I always evaluate with the model's own predictions fed back. I also check the 3.6% of frames where my command changes, because only there does the image matter. On those, the models are only a little better than copying.</p>
+
+      <p>My validation drives are my own driving, where the car never leaves the track. So I also evaluate on one correction session with 133 takeovers that I kept out of training. Those are exactly the states the model gets itself into on the car. On the first frame of each takeover, the model moves toward my correction in 75% of cases and closes on average 44% of the gap between the steering of the model that was driving and mine. So the corrections carry over to new mistakes, but only about halfway.</p>
 
       <h3>Offline numbers are necessary, not sufficient</h3>
 
