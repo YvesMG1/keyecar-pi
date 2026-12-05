@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Teaching a small car to drive: what DAgger taught me about imitation learning · Yves Görgen</title>
-  <meta name="description" content="A 1M-parameter network on a Raspberry Pi 5 drives a layout it never saw, with 0 takeovers. What building it taught me about imitation learning: DAgger, offline versus on-track evaluation, averaging losses and data shortcuts.">
+  <title>From perception to imitation learning: lessons from a small robot car · Yves Görgen</title>
+  <meta name="description" content="In perception you can usually trust offline evaluation. On a robot, the model changes what it sees next. What a small self-driving car taught me about data collection and offline evaluation in imitation learning.">
   <link rel="canonical" href="https://yvesmg1.github.io/keyecar-pi/">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Yves Görgen">
-  <meta property="og:title" content="Teaching a small car to drive: what DAgger taught me about imitation learning">
-  <meta property="og:description" content="A 1M-parameter network on a Raspberry Pi 5 drives a layout it never saw, with 0 takeovers. Four things it taught me about imitation learning.">
+  <meta property="og:title" content="From perception to imitation learning: lessons from a small robot car">
+  <meta property="og:description" content="What a small self-driving car taught a perception engineer about data collection and offline evaluation in imitation learning.">
   <meta property="og:url" content="https://yvesmg1.github.io/keyecar-pi/">
   <meta property="og:image" content="https://yvesmg1.github.io/keyecar-pi/media/hook-poster.jpg">
   <meta property="og:image:width" content="1280">
@@ -31,17 +31,21 @@
 
   <main>
     <article>
-      <h1>Teaching a small car to drive: what DAgger taught me about imitation learning</h1>
-      <p class="meta"><time datetime="2026-11-30">30 November 2026</time> · 5 min read</p>
+      <h1>From perception to imitation learning: lessons from a small robot car</h1>
+      <p class="meta"><time datetime="2026-11-30">30 November 2026</time> · 8 min read</p>
 
       <aside class="tldr" aria-label="Summary">
         <p><strong>TL;DR</strong></p>
         <ul>
-          <li>A Raspberry Pi 5 RC car drives itself from one camera with a network of about 1M parameters, trained on my driving and my corrections (DAgger).</li>
-          <li>On a track layout it never saw, it drove 2:09 with 0 takeovers.</li>
-          <li>It still fails in two telling ways, and taught me four things about imitation learning.</li>
+          <li>I built a Raspberry Pi 5 car that learns to drive from my driving and my corrections (DAgger). On a track layout it never saw, it drove 2:09 with 0 takeovers.</li>
+          <li>Data collection: my own driving is not enough. The corrections are the valuable data, and they are expensive to collect.</li>
+          <li>Offline evaluation: errors cannot compound and copying scores well, so offline numbers can show that a model is bad, not that it drives well.</li>
         </ul>
       </aside>
+
+      <p>In industrial perception you can usually trust your offline evaluation. If you collect your data well, the distribution you evaluate on is close to the one in production, p<sub>offline</sub> ≈ p<sub>prod</sub>, apart from some drift you have to watch for. On a robot that breaks: the model's predictions change what the next image looks like.</p>
+
+      <p>I work in perception, and I wanted to feel that loop myself. So I built a small car that learns to drive from my driving, and used it to find out what changes for the two things I thought I knew: collecting data and evaluating offline.</p>
 
       <figure>
         <video autoplay muted loop playsinline width="1280" height="720" poster="media/hook-poster.jpg" aria-label="The car driving autonomously on an unseen newspaper track, with the onboard camera view">
@@ -50,9 +54,7 @@
         </video>
       </figure>
 
-      <p>In this clip the car drives a track layout it has never seen. The <a href="https://www.youtube.com/watch?v=Jv9juVpWOz4">full run</a> lasts 2 minutes and 9 seconds: it follows 4 left and 7 right route commands, and I don't have to take over once. It runs a network with about 1 million parameters on a Raspberry Pi 5, at about 9 ms per camera frame, all on the CPU.</p>
-
-      <p>I build production computer-vision systems for a living. Robots are different: the model's output changes what it sees next. I built this car to feel that loop myself, and it taught me more about imitation learning than any paper I had read.</p>
+      <p>In this clip the car drives a track layout it has never seen. The <a href="https://www.youtube.com/watch?v=Jv9juVpWOz4">full run</a> lasts 2 minutes and 9 seconds: it follows 4 left and 7 right route commands, and I don't have to take over once.</p>
 
       <h2>The setup</h2>
 
@@ -63,24 +65,44 @@
 
       <ul>
         <li>A Keyestudio 4WD chassis with a Raspberry Pi 5 and one forward-facing camera</li>
-        <li>A PlayStation controller: I drive with it, and I give a route command (forward, left or right)</li>
-        <li>A MobileNetV3-Small network that maps the last three camera frames plus the route command to throttle and steering, 20 times per second</li>
-        <li>ONNX Runtime on the Pi's CPU. Manual input always overrides the network; the stop button and an ultrasonic sensor act as emergency stops</li>
+        <li>A PlayStation controller: I drive with it, and I give a route command (forward, left or right). The command only says which way to go at a junction; on a normal bend it stays "forward" and the network steers by itself.</li>
+        <li>A MobileNetV3-Small network (about 1M parameters) that maps the last three camera frames plus the route command to throttle and steering, 20 times per second</li>
+        <li>ONNX Runtime on the Pi's CPU, about 9 ms per frame. Manual input always overrides the network; the stop button and an ultrasonic sensor act as emergency stops</li>
       </ul>
 
-      <h2>The loop</h2>
+      <h2>Data collection</h2>
 
-      <p>The model turned out to be the easy part. Data was the key, and it runs as a loop:</p>
+      <h3>My own driving is not enough</h3>
+
+      <p>In perception, the label of an image doesn't depend on the model. In behavior cloning it does, indirectly: the model is trained on the states I visit, but on the car it visits its own. A small error puts it slightly too wide in a bend, a state I never showed it, and there the next error is bigger. My first models trained only on my driving drifted exactly like this and understeered in bends.</p>
+
+      <figure>
+        <div class="diagram"><svg viewBox="0 0 560 200" role="img" aria-label="The track as a band of states covered by my driving, and the car's own path drifting out of the band">
+          <path class="d-band" d="M40 150 C 160 145, 260 90, 520 55"/>
+          <path class="d-demo" d="M40 150 C 160 145, 260 90, 520 55"/>
+          <path class="d-pol" d="M40 150 C 150 146, 230 112, 330 110 S 470 145, 520 172"/>
+          <circle class="d-start" cx="40" cy="150" r="5"/>
+          <circle class="d-dot" cx="200" cy="128" r="3.5"/><circle class="d-dot" cx="330" cy="110" r="3.5"/><circle class="d-dot" cx="440" cy="138" r="3.5"/>
+          <line class="d-x" x1="512" y1="164" x2="528" y2="180"/><line class="d-x" x1="528" y1="164" x2="512" y2="180"/>
+          <text x="40" y="178">start</text>
+          <text x="150" y="98">states my driving covers</text>
+          <text x="290" y="142">small error → a state I never drove</text>
+          <text x="400" y="196">bigger error → off the track</text>
+        </svg></div>
+        <figcaption>Green band: where the training data is. Orange: the car's own path. Each step off the band makes the next prediction worse.</figcaption>
+      </figure>
+
+      <p>Ross and Bagnell (<a href="https://proceedings.mlr.press/v9/ross10a.html">2010</a>) made this precise: with a per-step error rate ε on the expert's states, behavior cloning can make on the order of εT² mistakes over T steps instead of εT, because one early error can leave the policy off-distribution for the rest of the run. From perception this looks like covariate shift, the thing a drift dashboard watches. The difference is the feedback loop: in perception the world drifts on its own, here the model causes its own drift through its actions. Monitoring isn't enough; you need data from the states the policy actually reaches.</p>
+
+      <p>DAgger (<a href="https://arxiv.org/abs/1011.0686">Ross et al., 2011</a>) fixes this by collecting data in the states the model gets itself into. In practice it is a loop:</p>
 
       <ol>
-        <li><strong>Drive.</strong> To start, I drive the car myself on different track layouts and in different light, and save every frame with the route command and the human, model and executed commands.</li>
+        <li><strong>Drive.</strong> I drive the car myself on different track layouts and in different light, and save every frame with the route command and the human, model and executed commands.</li>
         <li><strong>Clean.</strong> Every session becomes a review video, and Claude and I go through it: cut bad frames, fix wrong route labels, accept or reject the session. Nothing enters training without this.</li>
         <li><strong>Train</strong> the network on a separate machine and export it to ONNX.</li>
-        <li><strong>Roll out.</strong> The car drives itself while I hold the controller. This is the expensive part: tidy the room, lay out the track, set up the car, every time.</li>
+        <li><strong>Roll out.</strong> The car drives itself while I hold the controller.</li>
         <li><strong>Take over.</strong> When it drifts, I take over, and those corrections go back to step 2.</li>
       </ol>
-
-      <p>Steps 4 and 5 are DAgger. A model trained only on my driving never sees the situations it gets itself into: slightly too wide in a bend, slightly too late into a turn. My corrections are exactly those situations, labelled with what I would do. I also keep the frames just before each takeover, when the model was already drifting.</p>
 
       <figure>
         <video data-lazy muted loop playsinline preload="none" width="480" height="360" poster="media/onboard-poster.jpg" aria-label="What the car sees, with the route command and the executed steering and throttle">
@@ -90,9 +112,74 @@
         <figcaption>What the car sees, with the route command and the executed steering and throttle</figcaption>
       </figure>
 
-      <h2>Results</h2>
+      <h3>The corrections are the valuable data</h3>
 
-      <p>I trained four variants. All see the last three frames; they differ in whether they get their own previous command as input, how much of the backbone is trained, and whether steering is predicted as one number or as bins. Offline, on validation drives, with each model's own output fed back in:</p>
+      <p>The frames I drive during a takeover become training targets directly. The frames just before a takeover matter even more, because that is where the model started to go wrong. Copying the model's own steering there would teach it the mistake again, so the target is shifted toward my correction:</p>
+
+      <pre><code>target = model steering + α × (my steering − model steering at the takeover)</code></pre>
+
+      <p>Over the 0.5 s before a takeover, α grows from 0.25 to 1, and over the 0.25 s after I let go it shrinks back to 0. The training set is 11,816 frames of my own driving, 847 takeover frames and 2,303 frames around takeovers. Corrections are rare, so each batch has a fixed mix: 36 normal frames, 20 takeover frames and 8 from around takeovers. Without that, the 3,000 correction frames would drown in the 12,000 demonstration frames.</p>
+
+      <h3>Labels are actions, and there is often more than one right answer</h3>
+
+      <p>Cleaning feels like label QA in perception: wrong route labels, bad frames, sessions to reject. The difference is that the labels are actions, and in a bend turning now and turning a little later are both fine. With Smooth L1, which behaves like squared error for small errors, the model learns the average of the two, which is neither. Predicting steering as a distribution over 25 bins, trained with cross-entropy against a narrow bell around my steering, avoids that. It has the lowest offline steering error of the four models (0.100 against 0.112). It's the same problem diffusion and flow-matching policies solve for robot arms.</p>
+
+      <figure>
+        <div class="diagram"><svg viewBox="0 0 560 200" role="img" aria-label="Steering over time for two demonstrations that turn at different moments, and their average, which turns in early at half strength">
+          <line class="d-axis" x1="40" y1="160" x2="530" y2="160"/><line class="d-axis" x1="40" y1="40" x2="40" y2="160"/>
+          <path class="d-demo" d="M40 158 H160 V60 H320 V158 H530"/>
+          <path class="d-demo2" d="M40 162 H240 V64 H400 V162 H530"/>
+          <path class="d-pol" d="M40 160 H160 V110 H240 V62 H320 V110 H400 V160 H530"/>
+          <text x="46" y="36">steering</text>
+          <text x="492" y="178">time</text>
+          <text x="120" y="52">turn now</text>
+          <text x="330" y="52">turn a bit later</text>
+          <text x="410" y="132">L1 / L2 average</text>
+        </svg></div>
+        <figcaption>Two demonstrations through the same bend, both fine. The loss-minimizing prediction is their average: it turns in early at half strength and stays in the turn longer, a turn I never drove.</figcaption>
+      </figure>
+
+      <h3>Data collection is active, and that makes it expensive</h3>
+
+      <p>In perception you mostly log data passively and pick what to label. Here every DAgger round needs a rollout: tidy the room, lay out the track, set up the car, then drive with my thumb on the stick. The model decides which states I get to label, so I can't collect the useful data in advance.</p>
+
+      <h3>Small data finds shortcuts</h3>
+
+      <p>One driver, one room, newspaper tracks. The models overfit: validation steering error stops improving after about 10 epochs and stays between 0.10 and 0.15, while training error keeps falling to 0.04 to 0.06. And the model learns whatever rule fits the data most simply. In perception you would call it dataset bias. On the car you can watch it happen. The car fails in more ways than the two clips in this post, but these two say the most about what it learned:</p>
+
+      <figure>
+        <video data-lazy muted loop playsinline preload="none" width="1280" height="720" poster="media/fail2-poster.jpg" aria-label="The car steers away from the newspaper track">
+          <source src="media/fail2.webm" type="video/webm">
+          <source src="media/fail2.mp4" type="video/mp4">
+        </video>
+        <figcaption>It steers away from the paper instead of following it</figcaption>
+      </figure>
+
+      <p>Instead of following the track, it steers away from the paper. Avoiding paper fits most of the training data, so that's the simpler rule it picked up. There may be more of these: the camera sees a lot of fixed furniture, and a quarter of each input is letterbox padding, so the model may partly steer by the room. Cropping to the floor and recording in other places would tell. More varied data looks like a better next step than a different model or loss.</p>
+
+      <h2>Offline evaluation</h2>
+
+      <h3>Offline, an error cannot compound</h3>
+
+      <p>Offline, a model predicts on my recorded frames and is scored against my command. The next frame is always my frame, not the one the model's mistake would have produced. On the car, a small steering error puts it in a slightly worse spot, which makes the next error bigger, until it leaves the track:</p>
+
+      <figure>
+        <video data-lazy muted loop playsinline preload="none" width="1280" height="720" poster="media/fail1-poster.jpg" aria-label="The car drives off the track and keeps going">
+          <source src="media/fail1.webm" type="video/webm">
+          <source src="media/fail1.mp4" type="video/mp4">
+        </video>
+        <figcaption>Off the track, and it keeps going</figcaption>
+      </figure>
+
+      <p>Once the newspaper is out of the camera's view, the car has no way to tell it is off the track. It only sees the last 0.1 s and has no sense of where it is. None of my recorded frames look like this, so no offline metric could have shown it.</p>
+
+      <h3>The plain error rewards copying</h3>
+
+      <p>At 20 Hz the stick barely moves between two frames. Repeating my previous command without looking at the image has a steering error of 0.026; the models get about 0.11. A model that gets its previous command as input can learn to just repeat it, which is known as causal confusion (<a href="https://arxiv.org/abs/1905.11979">de Haan et al., 2019</a>) or the copycat problem (<a href="https://arxiv.org/abs/2010.14876">Wen et al., 2020</a>). Fed my recorded previous command, the standard model scores 0.051 and follows 99% of turns. Fed its own last output, as on the car, it scores 0.112 and follows 77%, the same as with the input set to zero. So I evaluate every model with its own predictions fed back, and I look separately at the 3.6% of frames where my command changes. Only there does the image have to supply the answer, and there all four models are only a little better than copying.</p>
+
+      <h3>Measure what driving needs</h3>
+
+      <p>Mean steering error says little about whether the car gets around a bend. So I added measures closer to driving: whole turns followed (the model's summed steering over one of my turns, roughly the change of heading, within 80% to 125% of mine), how fast it follows a sudden steering step, and a held-out correction session with 133 takeovers the models have not seen, measured by how much of the gap between the model that was driving and my correction each model closes.</p>
 
       <div class="table-wrap">
         <table>
@@ -107,47 +194,30 @@
         </table>
       </div>
 
-      <div class="embed">
-        <iframe src="https://www.youtube-nocookie.com/embed/Jv9juVpWOz4" title="DIY Self-Driving RC Car – End-to-End Imitation Learning (YouTube)" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+      <p>Steering error barely separates the models; whole turns followed does. The held-out corrections show that what the models learn from takeovers carries over about halfway to new ones. But the validation set is small. 89% and 77% of 79 turns have Wilson 95% intervals of about 0.80–0.94 and 0.67–0.85, which overlap. Both are measured on the same turns, so a paired test on per-turn results is the right check, and each model was trained once. Differences of 5 points in turns followed are within noise.</p>
+
+      <h3>Offline numbers are necessary, not sufficient</h3>
+
+      <p>All of this is open loop. These numbers can show that a model is bad, not that it drives well. robomimic (<a href="https://arxiv.org/abs/2108.03298">Mandlekar et al., 2021</a>) found the same at a larger scale: offline validation loss was a poor guide to which checkpoint actually succeeds on the robot. That's why the bins model's 89% is a promising number, not a result. Only the standard model has driven on the car so far, in the run at the top. The real test is takeovers per minute on the track for each model, and that's next.</p>
+
+      <h2>What carries over from perception, and what doesn't</h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>Industrial perception</th><th>Imitation learning on a robot</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Data distribution</td><td>p<sub>offline</sub> ≈ p<sub>prod</sub>, watch for drift</td><td>The model's actions create its own distribution</td></tr>
+            <tr><td>Labels</td><td>Usually one right answer per image</td><td>Actions, often several valid ones</td></tr>
+            <tr><td>Data collection</td><td>Mostly passive logging, then labeling</td><td>Active rollouts and corrections, chosen by the model's mistakes</td></tr>
+            <tr><td>Offline evaluation</td><td>Predicts production well</td><td>Can show a model is bad, not that it works</td></tr>
+            <tr><td>Carries over</td><td colspan="2">Label QA, augmentation, looking for dataset shortcuts, small backbones that run on the edge</td></tr>
+          </tbody>
+        </table>
       </div>
 
-      <p>On the car, only the standard model has a recorded run so far: the 2:09 run above, on an unseen layout, with 0 takeovers.</p>
-
-      <p><a href="https://www.youtube.com/watch?v=Jv9juVpWOz4">Full run on YouTube</a></p>
-
-      <h2>Two ways it fails</h2>
-
-      <figure>
-        <video data-lazy muted loop playsinline preload="none" width="1280" height="720" poster="media/fail1-poster.jpg" aria-label="The car drives off the track and keeps going">
-          <source src="media/fail1.webm" type="video/webm">
-          <source src="media/fail1.mp4" type="video/mp4">
-        </video>
-        <figcaption>Failure 1: off the track, and it keeps going</figcaption>
-      </figure>
-
-      <p><strong>It doesn't know it has left the track.</strong> Once the newspaper is out of the camera's view, the car has no way to tell it is off the track. It only sees the last 0.1 s and has no sense of where it is.</p>
-
-      <figure>
-        <video data-lazy muted loop playsinline preload="none" width="1280" height="720" poster="media/fail2-poster.jpg" aria-label="The car steers away from the newspaper track">
-          <source src="media/fail2.webm" type="video/webm">
-          <source src="media/fail2.mp4" type="video/mp4">
-        </video>
-        <figcaption>Failure 2: it steers away from the paper instead of following it</figcaption>
-      </figure>
-
-      <p><strong>It learned to avoid newspaper.</strong> Instead of following the track, it steers away from the paper. Avoiding paper fits most of the training data, so that's the simpler rule it picked up.</p>
-
-      <h2>Four things I learned</h2>
-
-      <p><strong>1. Offline numbers flatter.</strong> On recorded frames an error can't grow: the next frame is always my frame, not the one the model's mistake would have produced. On the car, a small steering error puts it in a slightly worse spot, which makes the next error bigger. That's why the bins model's 89% is a promising number, not a result. The real test is takeovers per minute on the track, and that's next.</p>
-
-      <p><strong>2. The loss averages.</strong> For small errors, Smooth L1 behaves like squared error, so the model learns the average of what I would do. When turning now and turning a bit later are both fine, the average of the two is neither. Predicting steering as bins avoids this, and it has the lowest offline error. It's the same problem diffusion and flow-matching policies solve for robot arms.</p>
-
-      <p><strong>3. Feeding back the previous command invites copying.</strong> If the model sees its last command, the easiest strategy is to repeat it. This is known as causal confusion (<a href="https://arxiv.org/abs/1905.11979">de Haan et al., 2019</a>) or the copycat problem (<a href="https://arxiv.org/abs/2010.14876">Wen et al., 2020</a>). Three of the four models do without that input.</p>
-
-      <p><strong>4. Small data finds shortcuts.</strong> One driver, one room, newspaper tracks: about 12,000 demonstration frames plus 3,000 from corrections. Validation error stops improving after about 10 epochs while training error keeps falling. The second failure above is a shortcut like this, and there may be more: the camera sees a lot of fixed furniture, and a quarter of each input is letterbox padding, so the model may partly steer by the room instead of the track. Cropping to the floor and recording elsewhere would tell.</p>
-
-      <h2>What I'd change next</h2>
+      <h2>Next</h2>
 
       <ul>
         <li>Compare all four models on the track, counting takeovers per minute</li>
@@ -156,7 +226,7 @@
         <li>Predict a short chunk of future commands instead of one step (action chunking)</li>
       </ul>
 
-      <p>Next I'm moving the same loop to a robot arm (SO-101 with LeRobot): demonstrations, corrections, and evaluation on real hardware.</p>
+      <p>Then I'm moving the same loop to a robot arm (SO-101 with LeRobot): demonstrations, corrections, and evaluation on real hardware.</p>
 
       <p>Code, all numbers and how they're measured: <a href="https://github.com/YvesMG1/keyecar-pi">github.com/YvesMG1/keyecar-pi</a>. If you work on robot learning in Zürich, I'd be glad to talk: reach me on <a href="https://www.linkedin.com/in/yvesgoergen/">LinkedIn</a> or <a href="https://x.com/ym_goergen">X</a>.</p>
     </article>
