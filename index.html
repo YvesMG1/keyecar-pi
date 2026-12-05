@@ -128,7 +128,7 @@
 
       <h2>Offline evaluation</h2>
 
-      <p>Because rollouts are so expensive, I can't try every model on the car. After training, I compare the models offline and only roll out the most promising one. But offline, a model predicts on my recorded frames: the next frame is always mine, not the one its mistake would have produced, so errors can't compound. Offline evaluation can only show that a model is bad, not that it drives well. It's the same asymmetry as Dijkstra's line about software testing: "Program testing can be used to show the presence of bugs, but never to show their absence" (<a href="https://www.cs.utexas.edu/~EWD/transcriptions/EWD02xx/EWD249.html">1970</a>).</p>
+      <p>Because rollouts are so expensive, I can't try every model on the car. After training, I compare the models offline and only roll out the most promising one. But offline, a model predicts on my recorded frames: the next frame is always mine, not the one its mistake would have produced, so errors can't compound.</p>
 
       <p>What I don't use to pick a model is the plain steering error on my own driving, because it rewards copying. At 20 Hz the stick barely moves between two frames, so simply repeating my last command, without looking at the image, already gives a steering error of 0.026. The standard model, given the same recorded previous command, gets 0.051: worse than copying. A model that gets its previous command as input can learn to do exactly that and ignore the image. This is called causal confusion (<a href="https://arxiv.org/abs/1905.11979">de Haan et al., 2019</a>) or the copycat problem (<a href="https://arxiv.org/abs/2010.14876">Wen et al., 2020</a>).</p>
 
