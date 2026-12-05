@@ -142,10 +142,6 @@
 
       <p>My validation drives are my own driving, where the car never leaves the track. So I also evaluate on one correction session with 133 takeovers that I kept out of training. Those are exactly the states the model gets itself into on the car. On the first frame of each takeover, the model moves toward my correction in 75% of cases and closes on average 44% of the gap between the steering of the model that was driving and mine. So the corrections carry over to new mistakes, but only about halfway.</p>
 
-      <h3>Offline numbers are necessary, not sufficient</h3>
-
-      <p>All of this is open loop. These numbers can show that a model is bad, not that it drives well. robomimic (<a href="https://arxiv.org/abs/2108.03298">Mandlekar et al., 2021</a>) found the same at a larger scale: offline validation loss was a poor guide to which checkpoint actually succeeds on the robot. So the model on the car is the one that looked most promising offline, and the real test is takeovers per minute on the track. That's next.</p>
-
       <h2>What carries over from perception, and what doesn't</h2>
 
       <div class="table-wrap">
@@ -166,12 +162,9 @@
 
       <ul>
         <li>Compare model variants on the track, counting takeovers per minute</li>
-        <li>Keep spatial information instead of averaging the image features over the whole frame</li>
-        <li>Look further back than 3 frames (0.1 s), with a small GRU or transformer over time</li>
+        <li>Look further back than 3 frames (0.1 s)</li>
         <li>Predict a short chunk of future commands instead of one step (action chunking)</li>
       </ul>
-
-      <p>Then I'm moving the same loop to a robot arm (SO-101 with LeRobot): demonstrations, corrections, and evaluation on real hardware.</p>
 
       <p>Code, all numbers and how they're measured: <a href="https://github.com/YvesMG1/keyecar-pi">github.com/YvesMG1/keyecar-pi</a>. If you work on robot learning in Zürich, I'd be glad to talk: reach me on <a href="https://www.linkedin.com/in/yvesgoergen/">LinkedIn</a> or <a href="https://x.com/ym_goergen">X</a>.</p>
     </article>
